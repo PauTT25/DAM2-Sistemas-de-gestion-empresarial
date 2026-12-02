@@ -1,5 +1,14 @@
 let tablaActual = "";
 let clavePrimaria = "";
+let entidadesDisponibles = [];
+let moduloActual = "";
+
+const entidadesPorModulo = {
+  ventas: ["ventas", "detalleventas", "tiendas", "bicicletas"],
+  rrhh: ["mecanicos"],
+  facturacion: ["ventas", "detalleventas"],
+  compras: ["fabricantes", "recambios", "bicicletas"]
+};
 
 fetch("../data/config.php")
 .then(respuesta => respuesta.json())
@@ -12,14 +21,43 @@ fetch("../api/superapi.php?ruta=modulos")
 .then(respuesta => respuesta.json())
 .then(datos => {
   let menu = document.querySelector("#modulos");
-  datos.forEach(dato => menu.innerHTML += '<a href="#">'+escapar(dato)+'</a>');
+  datos.forEach(dato => {
+    let enlace = document.createElement("a");
+    enlace.href = "#";
+    enlace.textContent = dato;
+    enlace.onclick = function(evento){
+      evento.preventDefault();
+      document.querySelectorAll("#modulos a").forEach(a => a.classList.remove("activo"));
+      enlace.classList.add("activo");
+      moduloActual = dato;
+      mostrarEntidades(dato);
+    };
+    menu.appendChild(enlace);
+  });
 });
 
 fetch("../api/superapi.php?ruta=entidades")
 .then(respuesta => respuesta.json())
 .then(datos => {
+  entidadesDisponibles = datos;
+  mostrarEntidades(moduloActual);
+});
+
+function mostrarEntidades(modulo){
   let menu = document.querySelector("#entidades");
-  datos.forEach(dato => {
+  let entidades = modulo
+    ? entidadesPorModulo[modulo]?.filter(entidad => entidadesDisponibles.includes(entidad)) ?? []
+    : entidadesDisponibles;
+  menu.replaceChildren();
+  tablaActual = "";
+  datosTabla = null;
+  buscadorGlobal.value = "";
+  buscadorGlobal.disabled = true;
+  document.querySelector("section").innerHTML = modulo
+    ? '<div class="vacio">Módulo '+escapar(modulo)+'. Selecciona una entidad para consultar sus datos.</div>'
+    : '<div class="vacio">Selecciona un módulo o una entidad</div>';
+
+  entidades.forEach(dato => {
     let enlace = document.createElement("a");
     enlace.href = "#";
     enlace.textContent = dato;
@@ -31,7 +69,7 @@ fetch("../api/superapi.php?ruta=entidades")
     };
     menu.appendChild(enlace);
   });
-});
+}
 
 function cargarTabla(tabla){
   tablaActual = tabla;
@@ -45,16 +83,45 @@ function cargarTabla(tabla){
 
 /* ===== ESTADO DE LAS EXTENSIONES ===== */
 let datosTabla = null, filtro = "", orden = {col:null,dir:1}, pagina = 1, porPagina = 5;
+const buscadorGlobal = document.querySelector("#buscadorGlobal");
+buscadorGlobal.addEventListener("input", () => buscar(buscadorGlobal.value));
+
+function unidadColumna(nombre){
+  if(["precio", "precio_unitario", "total", "salario"].includes(nombre)) return "€";
+  if(nombre == "peso") return "kg";
+  if(nombre == "autonomia") return "km";
+  return "";
+}
+
+function formatearValor(nombre, valor){
+  if(valor === null || valor === undefined || valor === "") return "";
+  let texto = String(valor).trim(), unidad = unidadColumna(nombre);
+  let yaTieneUnidad = unidad == "€" && /€\s*$/.test(texto) || unidad == "kg" && /kg\s*$/i.test(texto) || unidad == "km" && /km\s*$/i.test(texto);
+  let numeroTexto = yaTieneUnidad ? texto.replace(/\s*(?:€|kg|km)\s*$/i,"").trim() : texto;
+  let numero = Number(numeroTexto);
+  if(!Number.isFinite(numero) && numeroTexto.includes(",")) numero = Number(numeroTexto.replace(/\./g,"").replace(",","."));
+  if(!Number.isFinite(numero)) return yaTieneUnidad ? texto : unidad ? valor+" "+unidad : String(valor);
+  if(unidad == "€") return new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR"}).format(numero);
+  let valorLocalizado = numero.toLocaleString("es-ES",{maximumFractionDigits:2});
+  return unidad ? valorLocalizado+" "+unidad : valorLocalizado;
+}
+
+function nombreColumnaVisible(nombre){
+  let unidad = unidadColumna(nombre);
+  return unidad ? nombre+" ("+unidad+")" : nombre;
+}
 
 function pintarTabla(datos){
   datosTabla = datos; filtro = ""; orden = {col:null,dir:1}; pagina = 1;
+  buscadorGlobal.value = "";
+  buscadorGlobal.disabled = false;
   let seccion = document.querySelector("section");
   let html = '<div class="barra"><div><small>ENTIDAD</small><h2>'+escapar(tablaActual)+'</h2></div><button onclick="nuevoRegistro()">+ Nuevo registro</button></div>';
 
   if(datos.columnas.length == 0){ seccion.innerHTML = html + '<p>No hay columnas.</p>'; return; }
 
   html += '<div class="kpis" id="kpis"></div>';
-  html += '<div class="herramientas"><input id="buscador" placeholder="🔍 Buscar en la tabla..." oninput="buscar(this.value)">';
+  html += '<div class="herramientas">';
   html += '<select id="porPagina" onchange="cambiarPorPagina(this.value)"><option>5</option><option>10</option><option>25</option><option>100</option></select>';
   ['csv','html','md','json','sql'].forEach(f => html += '<button class="secundario" onclick="exportar(\''+f+'\')">⬇ '+f.toUpperCase()+'</button>');
   html += '<button class="secundario" onclick="window.print()">🖨 Imprimir</button><button onclick="alternarGrafica()">📊 Gráfica</button></div>';
@@ -74,7 +141,7 @@ function filas(){
   });
   return r;
 }
-function buscar(v){ filtro = v; pagina = 1; actualizarTabla(); }
+function buscar(v){ if(!datosTabla) return; filtro = v; pagina = 1; actualizarTabla(); }
 function ordenar(col){ orden = {col:col, dir: orden.col==col ? -orden.dir : 1}; actualizarTabla(); }
 function cambiarPorPagina(v){ porPagina = Number(v); pagina = 1; actualizarTabla(); }
 function irPagina(p){ pagina = p; actualizarTabla(); }
@@ -87,7 +154,7 @@ function actualizarTabla(){
   let html = '<div class="tabla-contenedor"><table><thead><tr>';
   datos.columnas.forEach(columna => {
     let flecha = orden.col == columna.name ? (orden.dir==1 ? ' ▲' : ' ▼') : '';
-    html += '<th class="ordenable" onclick="ordenar(\''+escaparAtributo(columna.name)+'\')">'+escapar(columna.name)+flecha+'</th>';
+    html += '<th class="ordenable" onclick="ordenar(\''+escaparAtributo(columna.name)+'\')">'+escapar(nombreColumnaVisible(columna.name))+flecha+'</th>';
   });
   html += '<th class="acciones">Acciones</th></tr></thead><tbody>';
 
@@ -98,7 +165,7 @@ function actualizarTabla(){
       if(columna.name == 'estado'){
         let clase = String(v).toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');
         html += '<td><span class="insignia e-'+clase+'">'+escapar(v)+'</span></td>';
-      } else html += '<td>'+escapar(v)+'</td>';
+      } else html += '<td>'+escapar(formatearValor(columna.name,v))+'</td>';
     });
     let id = registro[datos.clavePrimaria];
     html += '<td class="acciones"><button class="editar" onclick=\'editarRegistro('+JSON.stringify(JSON.stringify(registro))+')\'>Editar</button> ';
@@ -121,8 +188,8 @@ function pintarKpis(f){
   html += '<div class="kpi"><small>Columnas</small><b>'+datosTabla.columnas.length+'</b></div>';
   if(num && f.length){
     let s = f.reduce((a,r) => a + Number(r[num]), 0);
-    html += '<div class="kpi"><small>Suma '+escapar(num)+'</small><b>'+s.toLocaleString('es-ES',{maximumFractionDigits:2})+'</b></div>';
-    html += '<div class="kpi"><small>Media '+escapar(num)+'</small><b>'+(s/f.length).toLocaleString('es-ES',{maximumFractionDigits:2})+'</b></div>';
+    html += '<div class="kpi"><small>Suma '+escapar(nombreColumnaVisible(num))+'</small><b>'+escapar(formatearValor(num,s))+'</b></div>';
+    html += '<div class="kpi"><small>Media '+escapar(nombreColumnaVisible(num))+'</small><b>'+escapar(formatearValor(num,s/f.length))+'</b></div>';
   }
   document.querySelector("#kpis").innerHTML = html;
 }
@@ -194,14 +261,14 @@ function dibujarGrafica(){
     let tot = v.reduce((a,b) => a+b,0) || 1, ang = -Math.PI/2;
     v.forEach((x,i) => {
       let a = x/tot*2*Math.PI; g.beginPath(); g.moveTo(170,H/2); g.arc(170,H/2,130,ang,ang+a); g.fillStyle = pal(i); g.fill(); ang += a;
-      g.fillRect(350,20+i*22,12,12); g.fillStyle = txt; g.fillText(l[i]+' ('+(x/tot*100).toFixed(1)+'%)',370,31+i*22);
+      g.fillRect(350,20+i*22,12,12); g.fillStyle = txt; g.fillText(l[i]+' ('+formatearValor(col,x)+' · '+(x/tot*100).toFixed(1)+'%)',370,31+i*22);
     });
   } else if(tipo == 'horizontal'){
     let bh = h/n, mm = 90, ww = W-mm-30;
-    v.forEach((x,i) => { g.fillStyle = color; g.fillRect(mm,10+i*bh+3,x/max*ww,bh-6); g.fillStyle = txt; g.fillText(l[i],5,10+i*bh+bh/2+4); g.fillText(x,mm+x/max*ww+5,10+i*bh+bh/2+4); });
+    v.forEach((x,i) => { g.fillStyle = color; g.fillRect(mm,10+i*bh+3,x/max*ww,bh-6); g.fillStyle = txt; g.fillText(l[i],5,10+i*bh+bh/2+4); g.fillText(formatearValor(col,x),mm+x/max*ww+5,10+i*bh+bh/2+4); });
   } else if(tipo == 'barras'){
     let bw = w/n; g.beginPath(); g.moveTo(m,10); g.lineTo(m,H-m); g.lineTo(W-10,H-m); g.stroke();
-    v.forEach((x,i) => { let bh = x/max*h; g.fillStyle = color; g.fillRect(m+i*bw+4,H-m-bh,bw-8,bh); g.fillStyle = txt; g.fillText(x,m+i*bw+4,H-m-bh-5); });
+    v.forEach((x,i) => { let bh = x/max*h; g.fillStyle = color; g.fillRect(m+i*bw+4,H-m-bh,bw-8,bh); g.fillStyle = txt; g.fillText(formatearValor(col,x),m+i*bw+4,H-m-bh-5); });
     let posiciones = v.map((x,i) => m+i*bw+bw/2);
     g.textAlign = 'center';
     indicesEtiquetasVisibles(l,posiciones,g).forEach(i => g.fillText(l[i],posiciones[i],H-m+16));
@@ -234,11 +301,81 @@ function aplicarTema(oscuro){
 document.querySelector("#tema").onclick = () => aplicarTema(!document.body.classList.contains('oscuro'));
 try{ aplicarTema(localStorage.getItem('tema') == 'oscuro'); }catch(e){}
 
+/* ===== NAVEGACIÓN LATERAL REDIMENSIONABLE ===== */
+const sidebarToggle = document.querySelector("#alternarSidebar");
+const resizeHandle = document.querySelector("#resizeHandle");
+const anchoSidebarInicial = 270;
+
+function cambiarAnchoSidebar(ancho, guardar = true){
+  let maximo = Math.min(420, Math.max(180, window.innerWidth * .45));
+  let anchoFinal = Math.round(Math.max(180, Math.min(maximo, ancho)));
+  document.documentElement.style.setProperty("--sidebar-width", anchoFinal+"px");
+  resizeHandle.setAttribute("aria-valuemax", Math.round(maximo));
+  resizeHandle.setAttribute("aria-valuenow", anchoFinal);
+  if(guardar){
+    try{ localStorage.setItem("anchoSidebar", String(anchoFinal)); }catch(e){}
+  }
+}
+
+function alternarSidebar(contraido){
+  let contraer = typeof contraido == "boolean"
+    ? contraido
+    : !document.body.classList.contains("sidebar-contraido");
+  document.body.classList.toggle("sidebar-contraido", contraer);
+  sidebarToggle.setAttribute("aria-expanded", String(!contraer));
+  sidebarToggle.setAttribute("aria-label", contraer ? "Expandir menú" : "Contraer menú");
+  sidebarToggle.title = contraer ? "Expandir menú" : "Contraer menú";
+  try{ localStorage.setItem("sidebarContraido", String(contraer)); }catch(e){}
+}
+
+window.addEventListener("resize", () => {
+ let anchoActual = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--sidebar-width"),10);
+ cambiarAnchoSidebar(anchoActual,false);
+});
+sidebarToggle.addEventListener("click", () => alternarSidebar());
+resizeHandle.addEventListener("pointerdown", evento => {
+  if(evento.button !== 0) return;
+  evento.preventDefault();
+  document.body.classList.add("redimensionando");
+  resizeHandle.setPointerCapture(evento.pointerId);
+  cambiarAnchoSidebar(evento.clientX);
+});
+resizeHandle.addEventListener("pointermove", evento => {
+  if(document.body.classList.contains("redimensionando")) cambiarAnchoSidebar(evento.clientX);
+});
+function terminarRedimensionado(evento){
+  if(resizeHandle.hasPointerCapture(evento.pointerId)) resizeHandle.releasePointerCapture(evento.pointerId);
+  document.body.classList.remove("redimensionando");
+}
+resizeHandle.addEventListener("pointerup", terminarRedimensionado);
+resizeHandle.addEventListener("pointercancel", terminarRedimensionado);
+resizeHandle.addEventListener("keydown", evento => {
+  if(evento.key == "ArrowLeft" || evento.key == "ArrowRight"){
+    evento.preventDefault();
+    let anchoActual = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--sidebar-width"),10);
+    cambiarAnchoSidebar(anchoActual + (evento.key == "ArrowRight" ? 20 : -20));
+  } else if(evento.key == "Home"){
+    evento.preventDefault();
+    cambiarAnchoSidebar(anchoSidebarInicial);
+  } else if(evento.key == "Enter"){
+    evento.preventDefault();
+    alternarSidebar();
+  }
+});
+cambiarAnchoSidebar(anchoSidebarInicial,false);
+try{
+  let anchoGuardado = localStorage.getItem("anchoSidebar");
+  if(anchoGuardado !== null && Number.isFinite(Number(anchoGuardado))) cambiarAnchoSidebar(Number(anchoGuardado),false);
+  alternarSidebar(localStorage.getItem("sidebarContraido") == "true");
+}catch(e){}
+
 /* ===== CRUD ORIGINAL ===== */
 function nuevoRegistro(){ cargarFormulario(null); }
 function editarRegistro(registroJSON){ cargarFormulario(JSON.parse(registroJSON)); }
 
 function cargarFormulario(registro){
+  buscadorGlobal.disabled = true;
+  buscadorGlobal.value = "";
   fetch("../api/superapi.php?ruta=estructura&tabla="+encodeURIComponent(tablaActual))
   .then(respuesta => respuesta.json())
   .then(datos => {
@@ -248,7 +385,7 @@ function cargarFormulario(registro){
     datos.columnas.forEach(columna => {
       if(columna.pk) return;
       let valor = editando ? (registro[columna.name] ?? '') : '';
-      html += '<label>'+escapar(columna.name)+'<input name="'+escaparAtributo(columna.name)+'" value="'+escaparAtributo(valor)+'"></label>';
+      html += '<label>'+escapar(nombreColumnaVisible(columna.name))+'<input name="'+escaparAtributo(columna.name)+'" value="'+escaparAtributo(valor)+'"></label>';
     });
     html += '<button type="submit">'+(editando?'Guardar cambios':'Crear registro')+'</button></form>';
     document.querySelector("section").innerHTML = html;

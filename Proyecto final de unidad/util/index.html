@@ -7,11 +7,30 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<header><h1>Voltia | gestión de bicicletas</h1><button id="tema" class="secundario" title="Cambiar tema">🌙</button></header>
+<header>
+  <div class="marca">
+    <button id="alternarSidebar" class="boton-icono" type="button" aria-label="Contraer menú" aria-controls="sidebar" aria-expanded="true" title="Contraer o expandir menú">☰</button>
+    <div><h1>Voltia | gestión de bicicletas</h1><span>Panel de gestión</span></div>
+  </div>
+  <label class="busqueda-global">
+    <span aria-hidden="true">⌕</span>
+    <input id="buscadorGlobal" type="search" placeholder="Busca en la tabla seleccionada..." aria-label="Buscar en la tabla seleccionada" disabled>
+  </label>
+  <button id="tema" class="boton-icono" type="button" title="Cambiar tema" aria-label="Cambiar tema">🌙</button>
+</header>
 <main>
-<nav id="modulos"></nav>
-<nav id="entidades"></nav>
-<section><div class="vacio">Selecciona una entidad</div></section>
+  <aside id="sidebar" aria-label="Navegación">
+    <div class="grupo-sidebar">
+      <p class="titulo-sidebar">Módulos</p>
+      <nav id="modulos" aria-label="Módulos"></nav>
+    </div>
+    <div class="grupo-sidebar grupo-entidades">
+      <p class="titulo-sidebar">Entidades</p>
+      <nav id="entidades" aria-label="Entidades"></nav>
+    </div>
+  </aside>
+  <div id="resizeHandle" role="separator" aria-label="Cambiar ancho del menú lateral" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="420" aria-valuenow="270" tabindex="0" title="Arrastra para cambiar el ancho"></div>
+  <section><div class="vacio">Selecciona una entidad</div></section>
 </main>
 <div id="aviso"></div>
 <script src="codigo.js"></script>

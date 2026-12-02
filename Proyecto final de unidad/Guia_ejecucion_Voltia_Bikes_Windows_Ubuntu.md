@@ -253,10 +253,13 @@ Ctrl + C
 
 Una vez abierta la aplicación, puedes probar estas funciones:
 
+- Seleccionar un módulo (Ventas, RRHH, Facturación o Compras) para filtrar las entidades relacionadas; después, selecciona una entidad para ver su tabla.
+- Buscar registros desde la barra superior y ajustar el ancho del menú lateral arrastrando su borde; usa el botón ☰ para contraerlo o volver a abrirlo.
 - Seleccionar las entidades disponibles y consultar sus registros.
 - Crear un registro nuevo.
 - Editar un registro existente.
 - Eliminar un registro.
+- Consultar precios y salarios en euros, el peso de las bicicletas en kilogramos y su autonomía en kilómetros; las unidades se muestran también al crear o editar registros.
 - Buscar y ordenar los datos de las tablas.
 - Cambiar entre páginas y modificar el número de registros visibles.
 - Consultar las opciones de gráficos y exportación disponibles.
